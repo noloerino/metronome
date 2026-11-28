@@ -26,6 +26,9 @@ enum BeatMode {
   // TODO use a normal click sound
 }
 
+const METER_STORAGE_KEY = "savedMeter";
+const BPM_STORAGE_KEY = "savedBpm";
+
 function App() {
   // timestamps when the user clicked a button; used to guess a tempo
   const [hitSamples, setHitSamples] = useState<number[]>([]);
@@ -33,11 +36,19 @@ function App() {
   // const MIN_BPM = 30;
   // const MAX_BPM = 360;
   const DEFAULT_BPM = 120;
-  const [beatDelayMs, setBeatDelayMs] = useState((60 * 1000) / DEFAULT_BPM);
+  const loadedBpm = localStorage.getItem(BPM_STORAGE_KEY);
+  // TODO handle nan
+  const [beatDelayMs, setBeatDelayMs] = useState(
+    (60 * 1000) / (loadedBpm === null ? DEFAULT_BPM : parseFloat(loadedBpm)),
+  );
   const [beatState, setBeatState] = useState<BeatState>(BeatState.Paused);
   const [beatMode, _setBeatMode] = useState<BeatMode>(BeatMode.Noise); // TODO allow config
   // array of 2/1/0 representing emphasis of beats within a measure. defaults to 2 0 1 0 (4/4)
-  const [beatEmphasis, _setBeatEmphasis] = useState([2, 0, 1, 0]);
+  const loadedMeter = localStorage.getItem(METER_STORAGE_KEY);
+  // TODO handle error if not well-formed array
+  const [beatEmphasis, _setBeatEmphasis] = useState(
+    loadedMeter === null ? [2, 0, 1, 0] : JSON.parse(loadedMeter),
+  );
   const [nextBeat, _setNextBeat] = useState(0);
   // refs are necessary to keep playNote callback in sync, but state is necessary to keep UI display
   const nextBeatRef = useRef<number>(0);
@@ -49,6 +60,7 @@ function App() {
   const setBeatEmphasis = useCallback((arr: number[]) => {
     _setBeatEmphasis(arr);
     beatEmphasisRef.current = arr;
+    localStorage.setItem(METER_STORAGE_KEY, JSON.stringify(arr));
   }, []);
   const timerHandle = useRef<number | undefined>(undefined);
   // 60 bpm = 1 second; it's pretty safe to assume people aren't going slower than 30 bpm
@@ -99,6 +111,10 @@ function App() {
         const delay = timedOut ? (60 * 1000) / DEFAULT_BPM : meanGapMs;
         // convert ms per beat to beats per minute
         setBeatDelayMs(delay);
+        localStorage.setItem(
+          BPM_STORAGE_KEY,
+          JSON.stringify((60 * 1000) / meanGapMs),
+        );
         if (newSamples.length >= 4) {
           setBeatState(BeatState.Playing);
           timerHandle.current = setInterval(playNote, delay);
