@@ -46,7 +46,7 @@ function App() {
   // array of 2/1/0 representing emphasis of beats within a measure. defaults to 2 0 1 0 (4/4)
   const loadedMeter = localStorage.getItem(METER_STORAGE_KEY);
   // TODO handle error if not well-formed array
-  const [beatEmphasis, _setBeatEmphasis] = useState(
+  const [beatEmphasis, _setBeatEmphasis] = useState<number[]>(
     loadedMeter === null ? [2, 0, 1, 0] : JSON.parse(loadedMeter),
   );
   const [nextBeat, _setNextBeat] = useState(0);
@@ -138,8 +138,25 @@ function App() {
     }
   }, [beatState]);
 
+  const currentBeat =
+    (nextBeat - 1 + beatEmphasis.length) % beatEmphasis.length;
+  const beatDisplayString = currentBeat + 1;
+  const beatStyle: React.CSSProperties = {
+    fontWeight:
+      currentBeat === 0 ? 800 : beatEmphasis[currentBeat] > 0 ? 500 : undefined,
+    color:
+      currentBeat === 0
+        ? "var(--accent)"
+        : beatEmphasis[currentBeat] > 0
+          ? "var(--text-h)"
+          : undefined,
+  };
+
   return (
     <div>
+      <div id="beat-display" style={beatStyle}>
+        {beatDisplayString}
+      </div>
       <div>
         <button type="button" onClick={togglePause}>
           play/pause
@@ -151,8 +168,7 @@ function App() {
         </button>
         <div>bpm: {(60 * 1000) / beatDelayMs}</div>
         <div>
-          beat: {nextBeat === 0 ? beatEmphasis.length : nextBeat} /{" "}
-          {beatEmphasis.length}
+          beat: {beatDisplayString} / {beatEmphasis.length}
         </div>{" "}
         {/* renders as 1-indexed */}
         <div
