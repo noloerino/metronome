@@ -5,7 +5,6 @@ import {
   useState,
   useCallback,
   useRef,
-  startTransition,
 } from "react";
 import { TimingSampler } from "./TimingSampler";
 import {
