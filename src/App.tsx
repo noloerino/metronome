@@ -1,6 +1,12 @@
 // @ts-expect-error
 import { sfxr } from "jsfxr";
-import { useEffect, useState, useCallback, useRef } from "react";
+import {
+  useEffect,
+  useState,
+  useCallback,
+  useRef,
+  startTransition,
+} from "react";
 import { TimingSampler } from "./TimingSampler";
 import {
   DEFAULT_BPM,
@@ -8,6 +14,7 @@ import {
   BPM_STORAGE_KEY,
   interactVerb,
   AUTO_TRANSITION_MS,
+  isMobile,
 } from "./data";
 import {
   HIT_CLICK_STRONG,
@@ -45,6 +52,18 @@ enum BeatMode {
   Tone,
   Noise,
   // TODO use a normal click sound
+}
+
+function unlockMediaAudio() {
+  if (!isMobile) {
+    return;
+  }
+  // on iOS, volume is tied to whether ringer is on silent if we don't do this
+  // @ts-expect-error
+  if (navigator.audioSession) {
+    // @ts-expect-error
+    navigator.audioSession.type = "playback";
+  }
 }
 
 function App() {
@@ -121,7 +140,7 @@ function App() {
         ? easeIn(stretchRatio)
         : easeOut(stretchRatio);
 
-  const [noInputYet, setNoInputYet] = useState(true);
+  const [startedPlay, setStartedPlay] = useState(false);
 
   function enterSync() {
     clearInterval(transitionTimerHandle.current);
@@ -131,13 +150,14 @@ function App() {
   }
 
   function onPointerDown(e: React.PointerEvent<HTMLDivElement>) {
-    if (noInputYet) {
-      setNoInputYet(false);
-    }
     e.currentTarget.focus({ preventScroll: true });
     e.preventDefault();
     if (activeView === ActiveView.Transition) {
       return;
+    }
+    if (!startedPlay) {
+      setStartedPlay(true);
+      unlockMediaAudio();
     }
     // TODO track pointer id so we don't freak out when multiple fingers are down
     ptrDownY.current = e.clientY;
@@ -182,8 +202,9 @@ function App() {
     if (activeView === ActiveView.Transition) {
       return;
     }
-    if (noInputYet) {
-      setNoInputYet(false);
+    if (!startedPlay) {
+      setStartedPlay(true);
+      unlockMediaAudio();
     }
     if (beatState !== BeatState.SampleWait && e.key === " ") {
       togglePause();
@@ -278,7 +299,7 @@ function App() {
 
   const subtitle = (
     <div id="subtitle">
-      {noInputYet
+      {!startedPlay
         ? interactVerb + " to start"
         : `${((60 * 1000) / beatDelayMs).toFixed(2)} BPM`}
     </div>
@@ -351,6 +372,10 @@ function App() {
           playNote={playNote}
           setBeatDelayMs={setBeatDelayMs}
           syncEndTransition={() => {
+            if (!startedPlay) {
+              setStartedPlay(true);
+              unlockMediaAudio();
+            }
             setBeatState(BeatState.Playing);
             setTouchState(TouchState.Holding);
             setDy(SWIPE_VERTICAL_THRESH_PX);
