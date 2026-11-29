@@ -1,3 +1,4 @@
+// @ts-expect-error
 import { sfxr } from "jsfxr";
 import { useEffect, useState, useCallback, useRef } from "react";
 import { TimingSampler } from "./TimingSampler";
