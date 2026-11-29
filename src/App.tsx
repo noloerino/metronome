@@ -1,5 +1,5 @@
 import { sfxr } from "jsfxr";
-import { useState, useCallback, useRef } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import {
   HIT_CLICK_STRONG,
   HIT_CLICK_WEAK,
@@ -109,7 +109,13 @@ function App() {
         ? easeIn(stretchRatio)
         : easeOut(stretchRatio);
 
-  function onPointerDown(e: React.PointerEvent) {
+  const [noInputYet, setNoInputYet] = useState(true);
+
+  function onPointerDown(e: React.PointerEvent<HTMLDivElement>) {
+    if (noInputYet) {
+      setNoInputYet(false);
+    }
+    e.currentTarget.focus({ preventScroll: true });
     e.preventDefault();
     // TODO track pointer id so we don't freak out when multiple fingers are down
     ptrDownY.current = e.clientY;
@@ -133,8 +139,21 @@ function App() {
   }
 
   function onPointerUp(_e: React.PointerEvent) {
+    // If we did not beat the hold threshold, then assuming it's a pause/play input
+    if (touchState === TouchState.WaitingHold) {
+      togglePause();
+    }
     setTouchState(TouchState.NoTouch);
     clearTimeout(holdTimer.current);
+  }
+
+  function onKeyDown(e: React.KeyboardEvent) {
+    if (beatState !== BeatState.SampleWait && e.key === " ") {
+      if (noInputYet) {
+        setNoInputYet(false);
+      }
+      togglePause();
+    }
   }
 
   // 60 bpm = 1 second; it's pretty safe to assume people aren't going slower than 30 bpm
@@ -214,7 +233,9 @@ function App() {
 
   const currentBeat =
     (nextBeat - 1 + beatEmphasis.length) % beatEmphasis.length;
-  const beatDisplayString = currentBeat + 1;
+  // TODO show current beat in small text when paused
+  const beatDisplayString =
+    beatState === BeatState.Playing ? currentBeat + 1 : "\u23F8";
   const beatStyle: React.CSSProperties = {
     fontWeight:
       currentBeat === 0 ? 800 : beatEmphasis[currentBeat] > 0 ? 500 : undefined,
@@ -239,6 +260,7 @@ function App() {
           setBeatEmphasis(newBeatEmphasis);
           setNextBeat(0);
         }}
+        onPointerDown={(e) => e.stopPropagation()}
       />
     </div>
   ));
@@ -257,14 +279,30 @@ function App() {
     }
   };
 
+  const subtitle = (
+    <div id="subtitle">
+      {noInputYet
+        ? "click or press SPACE to start"
+        : `${((60 * 1000) / beatDelayMs).toFixed(2)} BPM`}
+    </div>
+  );
+
+  const mainRef = useRef<HTMLDivElement>(null);
+  // autofocus is unreliable on divs, and we need the key listener active
+  useEffect(() => {
+    mainRef.current?.focus({ preventScroll: true });
+  }, []);
   return (
     <div
       id="main"
+      ref={mainRef}
+      tabIndex={-1}
       onContextMenu={(e) => e.preventDefault()}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
+      onKeyDown={onKeyDown}
     >
       <div
         className={
@@ -278,7 +316,9 @@ function App() {
           } as React.CSSProperties
         }
       >
-        <span>SYNC</span>
+        <span>
+          <u>S</u>YNC
+        </span>
       </div>
       <div
         className={
@@ -294,15 +334,12 @@ function App() {
       >
         <span>WIP DOESN'T DO ANYTHING YET</span>
       </div>
-      <div id="beat-display" style={beatStyle}>
-        {beatDisplayString}
+      <div id="beat-display">
+        <span style={beatStyle}>{beatDisplayString}</span>
+        {subtitle}
       </div>
-      <div>
-        <button type="button" onClick={togglePause}>
-          play/pause
-        </button>
-      </div>
-      <section id="center">
+      <section id="debug">
+        <h3>DEBUG</h3>
         <button type="button" onClick={() => onTimingHit(performance.now())}>
           Press to sync
         </button>
@@ -330,11 +367,9 @@ function App() {
           max={24}
           defaultValue={beatEmphasis.length}
           onChange={onBeatCountInput}
+          onPointerDown={(e) => e.stopPropagation()}
         />
         <label htmlFor="beats">beats per measure</label>
-      </section>
-      <section id="debug">
-        <h3>DEBUG</h3>
         <div>samples: {hitSamples.map((n) => n.toFixed(2)).join(", ")}</div>
         <div>state: {beatState}</div>
       </section>
