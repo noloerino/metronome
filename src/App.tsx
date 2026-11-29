@@ -1,11 +1,7 @@
+import { useEffect, useState, useCallback, useRef } from "react";
 // @ts-expect-error
 import { sfxr } from "jsfxr";
-import {
-  useEffect,
-  useState,
-  useCallback,
-  useRef,
-} from "react";
+import { FaPause } from "react-icons/fa6";
 import { TimingSampler } from "./TimingSampler";
 import {
   DEFAULT_BPM,
@@ -251,8 +247,8 @@ function App() {
   const currentBeat =
     (nextBeat - 1 + beatEmphasis.length) % beatEmphasis.length;
   // TODO show current beat in small text when paused
-  const beatDisplayString =
-    beatState === BeatState.Playing ? currentBeat + 1 : "\u23F8";
+  const beatDisplay =
+    beatState === BeatState.Playing ? currentBeat + 1 : <FaPause />;
   const beatStyle: React.CSSProperties = {
     fontWeight:
       currentBeat === 0 ? 800 : beatEmphasis[currentBeat] > 0 ? 500 : undefined,
@@ -394,7 +390,7 @@ function App() {
         />
       )}
       <div id="beat-display">
-        <span style={beatStyle}>{beatDisplayString}</span>
+        <span style={beatStyle}>{beatDisplay}</span>
         {subtitle}
       </div>
       <section id="debug">

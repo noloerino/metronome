@@ -27,8 +27,10 @@
 #subtitle {
   font-family: var(--sans);
   font-size: 4.5rem;
-  position: relative;
-  top: 20%;
+  position: absolute;
+  bottom: 25%;
+  left: 50%;
+  transform: translateX(-50%);
   width: 100vw;
 }
 
