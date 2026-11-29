@@ -25,11 +25,27 @@
 }
 
 #subtitle {
-  font-family: var(--text);
-  font-size: 5rem;
+  font-family: var(--sans);
+  font-size: 4.5rem;
   position: relative;
   top: 20%;
   width: 100vw;
+}
+
+#sync-window {
+  /* TODO make good colors for this */
+  font-size: 4em;
+  color: var(--bg);
+  background-color: var(--accent);
+  height: 100%;
+  width: 100%;
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+}
+
+#sync-window > * {
+  flex: 1;
 }
 
 .swipe-hint {
@@ -56,6 +72,12 @@
   bottom: 0;
   transform: translate(-50%, 50%) scaleY(var(--peek, 0.35));
   align-items: flex-start;
+}
+/* when triggering transitions off a keypress, tweening is necessary on the transform */
+.swipe-hint.tweening {
+  transition:
+    opacity 50ms ease-in,
+    transform 100ms ease-in;
 }
 .swipe-hint.visible {
   opacity: 1;

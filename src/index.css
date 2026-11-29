@@ -42,7 +42,7 @@
   --mono: ui-monospace, Consolas, monospace;
 
   height: 100%;
-  font: 18px/145% var(--sans);
+  font: 18px var(--sans);
   letter-spacing: 0.18px;
   color-scheme: light dark;
   color: var(--text);
