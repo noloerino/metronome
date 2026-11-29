@@ -14,6 +14,12 @@ import "./App.css";
 // const HIT_STRONG_FREQ = 1325; // E5
 // const HIT_WEAK_FREQ = 882; // A4
 
+enum TouchState {
+  NoTouch,
+  WaitingHold,
+  Holding,
+}
+
 enum BeatState {
   SampleWait,
   Playing,
@@ -63,6 +69,74 @@ function App() {
     localStorage.setItem(METER_STORAGE_KEY, JSON.stringify(arr));
   }, []);
   const timerHandle = useRef<number | undefined>(undefined);
+
+  // When the user touches the screen, track the location of the press to allow for subsequent drags.
+  // For now, the only gestures are drag down (menu from top of page) to initiate sync, and drag up
+  // (menu from bottom of page) to check settings.
+  // Any presses that last less than 200 ms are treated as taps to trigger pause/play.
+  const [touchState, setTouchState] = useState<TouchState>(TouchState.NoTouch);
+  const HOLD_DETECTION_MS = 200;
+  const ptrDownY = useRef(0);
+  const holdTimer = useRef<number | undefined>(undefined);
+  const [dy, setDy] = useState(0);
+  // TODO change w/ useEffect on window resize
+  const SWIPE_VERTICAL_THRESH_PX =
+    (window.visualViewport?.height ?? window.innerHeight) * 0.3;
+  const absDy = Math.abs(dy);
+  // Easing curve scales steeply so late part of transition covers screen most dramatically
+  function easeIn(n: number) {
+    return 0.8 * Math.E ** (3 * Math.min(n, 1) - 1.5);
+  }
+  function easeOut(n: number) {
+    return 0.8 * Math.E ** (-3 * Math.min(n, 1) - 1.5);
+  }
+  const stretchRatio = absDy / SWIPE_VERTICAL_THRESH_PX;
+  // If a drag gesture is below this threshold in length, show both directional swipe hints.
+  // Per desmos, the intersection of the easing functions is approximately
+  // (0.037191,0.199574)
+  const easeInThresh = 0.037191;
+  // negative dy = pulling up, so grow bot and hide top
+  const topStretchPct =
+    absDy < easeInThresh
+      ? easeOut(easeInThresh)
+      : dy < 0
+        ? easeOut(stretchRatio)
+        : easeIn(stretchRatio);
+  const botStretchPct =
+    absDy < easeInThresh
+      ? easeOut(easeInThresh)
+      : dy < 0
+        ? easeIn(stretchRatio)
+        : easeOut(stretchRatio);
+
+  function onPointerDown(e: React.PointerEvent) {
+    e.preventDefault();
+    // TODO track pointer id so we don't freak out when multiple fingers are down
+    ptrDownY.current = e.clientY;
+    setDy(0);
+    setTouchState(TouchState.WaitingHold);
+    holdTimer.current = window.setTimeout(() => {
+      setTouchState(TouchState.Holding);
+    }, HOLD_DETECTION_MS);
+  }
+
+  function onPointerMove(e: React.PointerEvent) {
+    if (touchState !== TouchState.NoTouch) {
+      const currDy = e.clientY - ptrDownY.current;
+      setDy(currDy);
+      if (SWIPE_VERTICAL_THRESH_PX < Math.abs(currDy)) {
+        // trigger swipe transition
+        console.log("SWIPED", currDy > 0 ? "down" : "up");
+        setTouchState(TouchState.NoTouch);
+      }
+    }
+  }
+
+  function onPointerUp(_e: React.PointerEvent) {
+    setTouchState(TouchState.NoTouch);
+    clearTimeout(holdTimer.current);
+  }
+
   // 60 bpm = 1 second; it's pretty safe to assume people aren't going slower than 30 bpm
   // (enforced by the MIN_BPM constant)
   const BEAT_TIMEOUT_MS = 2000;
@@ -152,8 +226,74 @@ function App() {
           : undefined,
   };
 
+  // TODO make checkboxes tri-state
+  const meterBoxes = beatEmphasis.map((strength, i) => (
+    <div key={`meter-${i}`}>
+      <input
+        type="checkbox"
+        checked={strength > 0}
+        onChange={(e) => {
+          const isStrong = e.target.checked;
+          const newBeatEmphasis = [...beatEmphasis];
+          newBeatEmphasis[i] = isStrong ? 2 : 0;
+          setBeatEmphasis(newBeatEmphasis);
+          setNextBeat(0);
+        }}
+      />
+    </div>
+  ));
+  const onBeatCountInput = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = e.target.valueAsNumber;
+    if (!e.target.validity.valid) {
+      // TODO suppress change event somehow
+      return;
+    }
+    if (value > beatEmphasis.length) {
+      setBeatEmphasis(
+        beatEmphasis.concat(Array(value - beatEmphasis.length).fill(0)),
+      );
+    } else if (value < beatEmphasis.length) {
+      setBeatEmphasis(beatEmphasis.slice(0, value));
+    }
+  };
+
   return (
-    <div>
+    <div
+      id="main"
+      onContextMenu={(e) => e.preventDefault()}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerUp}
+    >
+      <div
+        className={
+          "swipe-hint top" +
+          (touchState === TouchState.Holding ? " visible" : "")
+        }
+        style={
+          {
+            "--peek": topStretchPct,
+            zIndex: dy > 0 ? 1 : 0,
+          } as React.CSSProperties
+        }
+      >
+        <span>SYNC</span>
+      </div>
+      <div
+        className={
+          "swipe-hint bottom" +
+          (touchState === TouchState.Holding ? " visible" : "")
+        }
+        style={
+          {
+            "--peek": botStretchPct,
+            zIndex: dy < 0 ? 1 : 0,
+          } as React.CSSProperties
+        }
+      >
+        <span>WIP DOESN'T DO ANYTHING YET</span>
+      </div>
       <div id="beat-display" style={beatStyle}>
         {beatDisplayString}
       </div>
@@ -180,24 +320,7 @@ function App() {
         >
           meter:
           <div style={{ display: "flex", flexDirection: "row" }}>
-            {
-              // TODO make checkboxes tri-state
-              beatEmphasis.map((strength, i) => (
-                <div key={`meter-${i}`}>
-                  <input
-                    type="checkbox"
-                    checked={strength > 0}
-                    onChange={(e) => {
-                      const isStrong = e.target.checked;
-                      const newBeatEmphasis = [...beatEmphasis];
-                      newBeatEmphasis[i] = isStrong ? 2 : 0;
-                      setBeatEmphasis(newBeatEmphasis);
-                      setNextBeat(0);
-                    }}
-                  />
-                </div>
-              ))
-            }
+            {meterBoxes}
           </div>
         </div>
         <input
@@ -206,20 +329,7 @@ function App() {
           min={1}
           max={24}
           defaultValue={beatEmphasis.length}
-          onChange={(e) => {
-            const value = e.target.valueAsNumber;
-            if (!e.target.validity.valid) {
-              // TODO suppress change event somehow
-              return;
-            }
-            if (value > beatEmphasis.length) {
-              setBeatEmphasis(
-                beatEmphasis.concat(Array(value - beatEmphasis.length).fill(0)),
-              );
-            } else if (value < beatEmphasis.length) {
-              setBeatEmphasis(beatEmphasis.slice(0, value));
-            }
-          }}
+          onChange={onBeatCountInput}
         />
         <label htmlFor="beats">beats per measure</label>
       </section>
