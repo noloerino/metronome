@@ -345,7 +345,7 @@ function App() {
         </button>
         <div>bpm: {(60 * 1000) / beatDelayMs}</div>
         <div>
-          beat: {beatDisplayString} / {beatEmphasis.length}
+          beat: {currentBeat + 1} / {beatEmphasis.length}
         </div>{" "}
         {/* renders as 1-indexed */}
         <div
