@@ -223,17 +223,20 @@ function App() {
   const strongNoise = useRef(sfxr.toAudio(HIT_CLICK_STRONG));
   const weakNoise = useRef(sfxr.toAudio(HIT_CLICK_WEAK));
   const [volume, _setVolume] = useState(1);
-  const playNote = useCallback(() => {
-    let a = baseClick;
-    if (beatMode === BeatMode.Noise) {
-      a =
-        beatEmphasisRef.current[nextBeatRef.current] > 0
-          ? strongNoise
-          : weakNoise;
-    }
-    a.current.play();
-    setNextBeat((nextBeatRef.current + 1) % beatEmphasisRef.current.length);
-  }, [beatMode]);
+  const playNote = useCallback(
+    (i: number | undefined) => {
+      let a = baseClick;
+      if (beatMode === BeatMode.Noise) {
+        a =
+          beatEmphasisRef.current[i ?? nextBeatRef.current] > 0
+            ? strongNoise
+            : weakNoise;
+      }
+      a.current.play();
+      setNextBeat((nextBeatRef.current + 1) % beatEmphasisRef.current.length);
+    },
+    [beatMode],
+  );
 
   function setVolume(v: number) {
     if (v > 1.5) {
@@ -413,12 +416,15 @@ function App() {
           isActive={activeView === ActiveView.Sync}
           playNote={playNote}
           setBeatDelayMs={setBeatDelayMs}
-          syncEndTransition={() => {
+          restartBeatCounter={() => setNextBeat(1)}
+          syncEndTransition={(timedOut: boolean) => {
             if (!startedPlay) {
               setStartedPlay(true);
               unlockMediaAudio();
             }
-            setBeatState(BeatState.Playing);
+            if (!timedOut) {
+              setBeatState(BeatState.Playing);
+            }
             setTouchState(TouchState.Holding);
             setDy(SWIPE_VERTICAL_THRESH_PX);
             transitionSides.current = "n";

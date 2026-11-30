@@ -13,34 +13,38 @@ const BEAT_TIMEOUT_MS = 2000;
 
 export function TimingSampler(props: {
   timerHandle: RefObject<number | undefined>;
-  playNote: () => void;
+  playNote: (i: number | undefined) => void;
   setBeatDelayMs: (n: number) => void;
   beatsToSample: number;
+  restartBeatCounter: () => void;
   isActive: boolean;
-  syncEndTransition: () => void;
+  syncEndTransition: (timedOut: boolean) => void;
 }) {
   // TODO track timestamp of last played track to avoid late samples excessively incrementing beat ctr
   const timerHandle = props.timerHandle;
   const playNote = props.playNote;
   // timestamps when the user clicked a button; used to guess a tempo
   const [hitSamples, setHitSamples] = useState<number[]>([]);
+  // TODO trigger timeout if no input received
   const onTimingHit = useCallback(
     (now: number) => {
       // Cancel any existing setInterval operations, and play a beat immediately
-      if (timerHandle.current !== null) {
-        clearInterval(timerHandle.current);
-        timerHandle.current = undefined;
-      }
-      playNote();
+      clearInterval(timerHandle.current);
       // TODO use a sliding window (maybe last 8 samples?) to let people correct mistakes
       const lastHitSample =
         hitSamples.length > 0 ? hitSamples[hitSamples.length - 1] : undefined;
+      const timedOut =
+        lastHitSample !== undefined && now - lastHitSample > BEAT_TIMEOUT_MS;
+      playNote(timedOut ? 0 : undefined);
       if (lastHitSample === undefined) {
         setHitSamples([now]);
+        // TODO activate transition if beatsToSample is 1
       } else {
         // If BEAT_TIMEOUT_MS has elapsed, then clear old samples.
-        const timedOut = now - lastHitSample > BEAT_TIMEOUT_MS;
         const newSamples = timedOut ? [now] : [...hitSamples, now];
+        if (timedOut) {
+          props.restartBeatCounter();
+        }
         setHitSamples(newSamples);
         // Compute gaps between samples, and update the average bpm guess
         const gaps = [];
@@ -56,7 +60,7 @@ export function TimingSampler(props: {
           JSON.stringify((60 * 1000) / meanGapMs),
         );
         if (newSamples.length >= props.beatsToSample) {
-          props.syncEndTransition();
+          props.syncEndTransition(false);
           timerHandle.current = setInterval(playNote, delay);
         }
       }
@@ -86,7 +90,7 @@ export function TimingSampler(props: {
           onTimingHit(performance.now());
         }
         if (e.key === "Escape") {
-          props.syncEndTransition();
+          props.syncEndTransition(false);
         }
         e.stopPropagation();
       }}
