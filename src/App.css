@@ -34,13 +34,27 @@
   width: 100vw;
 }
 
-#sync-window {
+.subpane {
   font-size: 4em;
-  background-color: var(--bg-two);
   height: 100%;
   width: 100%;
   position: absolute;
   flex-direction: column;
+}
+
+#sync-window {
+  background-color: var(--bg-two);
+}
+
+#settings {
+  background-color: var(--bg-two);
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+}
+
+#settings > div {
+  min-height: 1.2em;
 }
 
 #sync-beat-indicator {

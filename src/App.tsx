@@ -28,6 +28,7 @@ import "./App.css";
 enum ActiveView {
   Home,
   Sync,
+  Settings,
   Transition,
 }
 
@@ -146,6 +147,12 @@ function App() {
     setBeatState(BeatState.SampleWait);
   }
 
+  function enterSettings() {
+    // keep playing
+    clearInterval(transitionTimerHandle.current);
+    setActiveView(ActiveView.Settings);
+  }
+
   function onPointerDown(e: React.PointerEvent<HTMLDivElement>) {
     e.currentTarget.focus({ preventScroll: true });
     e.preventDefault();
@@ -175,10 +182,11 @@ function App() {
       setDy(currDy);
       if (SWIPE_VERTICAL_THRESH_PX < Math.abs(currDy)) {
         // trigger swipe transition
-        console.log("SWIPED", currDy > 0 ? "down" : "up");
         setTouchState(TouchState.NoTouch);
         if (currDy > 0) {
           enterSync();
+        } else if (currDy < 0) {
+          enterSettings();
         }
       }
     }
@@ -216,6 +224,15 @@ function App() {
         setTouchState(TouchState.NoTouch);
         enterSync();
       }, AUTO_TRANSITION_MS);
+    } else if (e.key === "s") {
+      transitionSides.current = "s";
+      setActiveView(ActiveView.Transition);
+      setTouchState(TouchState.Holding);
+      setDy(-SWIPE_VERTICAL_THRESH_PX);
+      transitionTimerHandle.current = setTimeout(() => {
+        setTouchState(TouchState.NoTouch);
+        enterSettings();
+      }, AUTO_TRANSITION_MS);
     }
   }
 
@@ -224,7 +241,7 @@ function App() {
   const weakNoise = useRef(sfxr.toAudio(HIT_CLICK_WEAK));
   const [volume, _setVolume] = useState(1);
   const playNote = useCallback(
-    (i: number | undefined) => {
+    (i: number | undefined = undefined) => {
       let a = baseClick;
       if (beatMode === BeatMode.Noise) {
         a =
@@ -326,7 +343,7 @@ function App() {
     touchState === TouchState.Holding && activeView !== ActiveView.Transition;
 
   const volumeSlider = (
-    <div>
+    <div style={{ display: "inline-flex", gap: "1rem", alignItems: "center" }}>
       <input
         type="range"
         onPointerDown={(e) => e.stopPropagation()}
@@ -341,8 +358,89 @@ function App() {
         }}
       />
       <label htmlFor="volume-slider">
-        {volume > 0 ? <FaVolumeHigh /> : <FaVolumeXmark />}
+        {volume > 0 ? (
+          <FaVolumeHigh style={{ display: "block" }} />
+        ) : (
+          <FaVolumeXmark style={{ display: "block" }} />
+        )}
       </label>
+    </div>
+  );
+
+  const settingsPaneRef = useRef<HTMLDivElement>(null);
+  function exitSettings() {
+    setTouchState(TouchState.Holding);
+    setDy(-SWIPE_VERTICAL_THRESH_PX);
+    transitionSides.current = "s";
+    setActiveView(ActiveView.Transition);
+    // tween in two parts to make the visual smoother
+    requestAnimationFrame(() => {
+      setDy(-(SWIPE_VERTICAL_THRESH_PX + easeInThresh) / 2);
+      requestAnimationFrame(() => {
+        setDy(-easeInThresh);
+      });
+    });
+    transitionTimerHandle.current = setTimeout(() => {
+      setTouchState(TouchState.NoTouch);
+      setActiveView(ActiveView.Home);
+    }, AUTO_TRANSITION_MS);
+  }
+  const settingsPane = (
+    <div
+      id="settings"
+      className="subpane"
+      ref={settingsPaneRef}
+      tabIndex={-1}
+      onPointerDown={(e) => {
+        e.stopPropagation();
+      }}
+      onPointerMove={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          exitSettings();
+        }
+        e.stopPropagation();
+      }}
+    >
+      <h2>settings</h2>
+      {volumeSlider}
+      <div
+        style={{
+          display: "inline-flex",
+          flexDirection: "row",
+          gap: "2vw",
+        }}
+      >
+        <div>meter: </div>
+        <div style={{ display: "flex", flexDirection: "row", gap: "1vw" }}>
+          {meterBoxes}
+        </div>
+      </div>
+      <div>
+        <input
+          id="beats"
+          type="number"
+          min={2}
+          max={24}
+          defaultValue={beatEmphasis.length}
+          onChange={onBeatCountInput}
+          onPointerDown={(e) => e.stopPropagation()}
+        />
+        <label htmlFor="beats"> beats per measure</label>
+      </div>
+      <div>
+        <button onClick={() => exitSettings()}>go back</button>
+        <div>(i'm too lazy to add the gesture rn)</div>
+      </div>
+      <div style={{ fontSize: "0.4em" }}>
+        TODO list:
+        <ul>
+          <li>audio latency offset</li>
+          <li>type to enter bpm</li>
+          <li>other sounds</li>
+          <li>better animations and stuff</li>
+        </ul>
+      </div>
     </div>
   );
 
@@ -352,9 +450,11 @@ function App() {
     mainRef.current?.focus({ preventScroll: true });
   }, []);
   useEffect(() => {
-    // the sync pane takes focus on state transition, so we need to take it back
+    // ensure the correct pane receives focus (sync is in a separate file, so it's handled there)
     if (activeView === ActiveView.Home) {
       mainRef.current?.focus({ preventScroll: true });
+    } else if (activeView === ActiveView.Settings) {
+      settingsPaneRef.current?.focus({ preventScroll: true });
     }
   }, [activeView]);
   return (
@@ -408,7 +508,11 @@ function App() {
           } as React.CSSProperties
         }
       >
-        {showSwipeLabel && <span>WIP DOESN'T DO ANYTHING YET</span>}
+        {showSwipeLabel && (
+          <span>
+            <u>S</u>ETTINGS
+          </span>
+        )}
       </div>
       {activeView === ActiveView.Sync && (
         <TimingSampler
@@ -444,42 +548,11 @@ function App() {
           timerHandle={timerHandle}
         />
       )}
+      {activeView === ActiveView.Settings && settingsPane}
       <div id="beat-display">
         <span style={beatStyle}>{beatDisplay}</span>
         {subtitle}
       </div>
-      <section id="debug">
-        <h3>DEBUG</h3>
-        {volumeSlider}
-        <div>bpm: {(60 * 1000) / beatDelayMs}</div>
-        <div>
-          beat: {currentBeat + 1} / {beatEmphasis.length}
-        </div>{" "}
-        {/* renders as 1-indexed */}
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "row",
-            justifySelf: "center",
-          }}
-        >
-          meter:
-          <div style={{ display: "flex", flexDirection: "row" }}>
-            {meterBoxes}
-          </div>
-        </div>
-        <input
-          id="beats"
-          type="number"
-          min={1}
-          max={24}
-          defaultValue={beatEmphasis.length}
-          onChange={onBeatCountInput}
-          onPointerDown={(e) => e.stopPropagation()}
-        />
-        <label htmlFor="beats">beats per measure</label>
-        <div>state: {beatState}</div>
-      </section>
     </div>
   );
 }

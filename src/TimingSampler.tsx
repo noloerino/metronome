@@ -78,6 +78,7 @@ export function TimingSampler(props: {
   return (
     <div
       id="sync-window"
+      className="subpane"
       ref={syncRef}
       tabIndex={-1}
       onPointerDown={(e) => {

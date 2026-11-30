@@ -89,3 +89,25 @@ body {
   margin: 0;
   height: 100%;
 }
+
+input[type="number"] {
+  font-size: 1em;
+  font-family: inherit;
+  width: 2em;
+  max-width: 100%;
+  text-align: center;
+}
+
+input[type="checkbox"] {
+  width: 1.5em;
+  height: 1.5em;
+  accent-color: var(--accent);
+  vertical-align: middle;
+}
+
+button {
+  font-size: 1em;
+  font: inherit;
+  accent-color: var(--accent);
+  vertical-align: middle;
+}
