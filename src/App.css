@@ -42,6 +42,10 @@
   flex-direction: column;
 }
 
+.subpane > h2 {
+  margin-block: 1vw;
+}
+
 #sync-window {
   background-color: var(--bg-two);
 }

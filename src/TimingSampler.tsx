@@ -101,7 +101,7 @@ export function TimingSampler(props: {
         {Array(props.beatsToSample)
           .fill(0)
           .map((_, i) => (
-            // TODO add transition for opacity
+            // TODO add transition for opacity, and line breaks where appropriate
             <h2
               style={{ opacity: sampleCount > i ? 1 : 0.5 }}
               key={`beatsync-${i}`}
