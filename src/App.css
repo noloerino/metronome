@@ -26,28 +26,38 @@
 
 #subtitle {
   font-family: var(--sans);
-  font-size: 4.5rem;
+  font-size: 6vh;
   position: absolute;
   bottom: 25%;
   left: 50%;
-  transform: translateX(-50%);
+  transform: translate(-50%, 50%);
   width: 100vw;
 }
 
 #sync-window {
-  /* TODO make good colors for this */
   font-size: 4em;
-  color: var(--bg);
-  background-color: var(--accent);
+  background-color: var(--bg-two);
   height: 100%;
   width: 100%;
   position: absolute;
-  display: flex;
   flex-direction: column;
 }
 
-#sync-window > * {
-  flex: 1;
+#sync-beat-indicator {
+  display: flex;
+  align-self: center;
+  justify-self: center;
+  align-content: center;
+  justify-content: center;
+  gap: 2vw;
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+
+#volume-slider {
+  accent-color: var(--accent);
 }
 
 .swipe-hint {
@@ -57,7 +67,7 @@
   left: 50%;
   opacity: 0;
   /* TODO find a different contrasting color for this */
-  background: var(--accent);
+  background: var(--bg-two);
   pointer-events: none;
   transition: opacity 200ms ease-in;
   width: 100%;
@@ -77,9 +87,7 @@
 }
 /* when triggering transitions off a keypress, tweening is necessary on the transform */
 .swipe-hint.tweening {
-  transition:
-    opacity 50ms ease-in,
-    transform 100ms ease-in;
+  transition: transform 100ms ease-in-out;
 }
 .swipe-hint.visible {
   opacity: 1;

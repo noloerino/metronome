@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 // @ts-expect-error
 import { sfxr } from "jsfxr";
-import { FaPause } from "react-icons/fa6";
+import { FaPause, FaVolumeHigh, FaVolumeXmark } from "react-icons/fa6";
 import { TimingSampler } from "./TimingSampler";
 import {
   DEFAULT_BPM,
@@ -105,6 +105,7 @@ function App() {
   const ptrDownY = useRef(0);
   const holdTimer = useRef<number | undefined>(undefined);
   const [dy, setDy] = useState(0);
+  const transitionSides = useRef("ns");
   // TODO change w/ useEffect on window resize
   const SWIPE_VERTICAL_THRESH_PX =
     (window.visualViewport?.height ?? window.innerHeight) * 0.3;
@@ -140,6 +141,7 @@ function App() {
   function enterSync() {
     clearInterval(transitionTimerHandle.current);
     clearInterval(timerHandle.current);
+    setNextBeat(0);
     setActiveView(ActiveView.Sync);
     setBeatState(BeatState.SampleWait);
   }
@@ -157,6 +159,7 @@ function App() {
     // TODO track pointer id so we don't freak out when multiple fingers are down
     ptrDownY.current = e.clientY;
     setDy(0);
+    transitionSides.current = "ns";
     setTouchState(TouchState.WaitingHold);
     holdTimer.current = setTimeout(() => {
       setTouchState(TouchState.Holding);
@@ -204,7 +207,8 @@ function App() {
     if (beatState !== BeatState.SampleWait && e.key === " ") {
       togglePause();
     }
-    if (e.key === "s") {
+    if (e.key === "y") {
+      transitionSides.current = "n";
       setActiveView(ActiveView.Transition);
       setTouchState(TouchState.Holding);
       setDy(SWIPE_VERTICAL_THRESH_PX);
@@ -215,9 +219,10 @@ function App() {
     }
   }
 
-  const baseClick = sfxr.toAudio(HIT_PARAMS_BASE);
-  const strongNoise = sfxr.toAudio(HIT_CLICK_STRONG);
-  const weakNoise = sfxr.toAudio(HIT_CLICK_WEAK);
+  const baseClick = useRef(sfxr.toAudio(HIT_PARAMS_BASE));
+  const strongNoise = useRef(sfxr.toAudio(HIT_CLICK_STRONG));
+  const weakNoise = useRef(sfxr.toAudio(HIT_CLICK_WEAK));
+  const [volume, _setVolume] = useState(1);
   const playNote = useCallback(() => {
     let a = baseClick;
     if (beatMode === BeatMode.Noise) {
@@ -226,9 +231,23 @@ function App() {
           ? strongNoise
           : weakNoise;
     }
-    a.play();
+    a.current.play();
     setNextBeat((nextBeatRef.current + 1) % beatEmphasisRef.current.length);
   }, [beatMode]);
+
+  function setVolume(v: number) {
+    if (v > 1.5) {
+      // clamp to prevent clipping
+      v = 1.5;
+    } else if (v < 0) {
+      v = 0;
+    }
+    // TODO apply a curve to the gain so change feels more noticable
+    _setVolume(v);
+    baseClick.current.setVolume(v);
+    strongNoise.current.setVolume(v);
+    weakNoise.current.setVolume(v);
+  }
 
   // The pause button cancels the existing timeout. When the metronome resumes, the first beat is
   // relative to when the button was pressed.
@@ -303,6 +322,27 @@ function App() {
   const showSwipeLabel =
     touchState === TouchState.Holding && activeView !== ActiveView.Transition;
 
+  const volumeSlider = (
+    <div>
+      <input
+        type="range"
+        onPointerDown={(e) => e.stopPropagation()}
+        id="volume-slider"
+        name="volume-slider"
+        min="0"
+        max="1.5"
+        step="0.1"
+        value={volume}
+        onChange={(e) => {
+          setVolume(e.target.valueAsNumber);
+        }}
+      />
+      <label htmlFor="volume-slider">
+        {volume > 0 ? <FaVolumeHigh /> : <FaVolumeXmark />}
+      </label>
+    </div>
+  );
+
   const mainRef = useRef<HTMLDivElement>(null);
   // autofocus is unreliable on divs, and we need the key listener active
   useEffect(() => {
@@ -328,8 +368,12 @@ function App() {
     >
       <div
         className={
+          // TODO add FaGripLines as indicator
           "swipe-hint top" +
-          (touchState === TouchState.Holding ? " visible" : "") +
+          (transitionSides.current.includes("n") &&
+          touchState === TouchState.Holding
+            ? " visible"
+            : "") +
           (activeView === ActiveView.Transition ? " tweening" : "")
         }
         style={
@@ -341,14 +385,17 @@ function App() {
       >
         {showSwipeLabel && (
           <span>
-            <u>S</u>YNC
+            S<u>Y</u>NC
           </span>
         )}
       </div>
       <div
         className={
           "swipe-hint bottom" +
-          (touchState === TouchState.Holding ? " visible" : "") +
+          (transitionSides.current.includes("s") &&
+          touchState === TouchState.Holding
+            ? " visible"
+            : "") +
           (activeView === ActiveView.Transition ? " tweening" : "")
         }
         style={
@@ -362,7 +409,7 @@ function App() {
       </div>
       {activeView === ActiveView.Sync && (
         <TimingSampler
-          beatsToSample={4}
+          beatsToSample={beatEmphasis.length}
           isActive={activeView === ActiveView.Sync}
           playNote={playNote}
           setBeatDelayMs={setBeatDelayMs}
@@ -374,13 +421,15 @@ function App() {
             setBeatState(BeatState.Playing);
             setTouchState(TouchState.Holding);
             setDy(SWIPE_VERTICAL_THRESH_PX);
+            transitionSides.current = "n";
             setActiveView(ActiveView.Transition);
-            requestAnimationFrame(() =>
+            // tween in two parts to make the visual smoother
+            requestAnimationFrame(() => {
+              setDy((SWIPE_VERTICAL_THRESH_PX + easeInThresh) / 2);
               requestAnimationFrame(() => {
-                // TODO only ease in a specific side
                 setDy(easeInThresh);
-              }),
-            );
+              });
+            });
             transitionTimerHandle.current = setTimeout(() => {
               setTouchState(TouchState.NoTouch);
               setActiveView(ActiveView.Home);
@@ -395,6 +444,7 @@ function App() {
       </div>
       <section id="debug">
         <h3>DEBUG</h3>
+        {volumeSlider}
         <div>bpm: {(60 * 1000) / beatDelayMs}</div>
         <div>
           beat: {currentBeat + 1} / {beatEmphasis.length}

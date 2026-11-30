@@ -70,6 +70,7 @@ export function TimingSampler(props: {
       syncRef.current?.focus({ preventScroll: true });
     }
   }, [props.isActive]);
+  const sampleCount = hitSamples.length;
   return (
     <div
       id="sync-window"
@@ -90,9 +91,20 @@ export function TimingSampler(props: {
         e.stopPropagation();
       }}
     >
-      <h2>SYNC</h2>
-      <div>{interactVerb} at your desired tempo 4 times</div>
-      <div>samples: {hitSamples.map((n) => n.toFixed(2)).join(", ")}</div>
+      <h2>{interactVerb} to sync</h2>
+      <div id="sync-beat-indicator">
+        {Array(props.beatsToSample)
+          .fill(0)
+          .map((_, i) => (
+            // TODO add transition for opacity
+            <h2
+              style={{ opacity: sampleCount > i ? 1 : 0.5 }}
+              key={`beatsync-${i}`}
+            >
+              {i + 1}
+            </h2>
+          ))}
+      </div>
     </div>
   );
 }

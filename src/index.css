@@ -35,6 +35,8 @@
   --text: #767a9b; /* gray */
   --text-h: #94397d; /* purple */
   --bg: #fffff8;
+  --bg-two: #ffeaca; /* light orange */
+  --bg-three: #c6f8ff; /* light blue */
   --accent: #711919; /* red-brown */
 
   --sans: "Nunito Sans", system-ui, "Segoe UI", Roboto, sans-serif;
